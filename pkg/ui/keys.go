@@ -30,6 +30,8 @@ type KeyMap struct {
 	Copy                  key.Binding
 	SwitchPanel           key.Binding
 	OpenInEditor          key.Binding
+	PrevCommit            key.Binding
+	NextCommit            key.Binding
 	ToggleDiffView        key.Binding
 	ToggleIconStyle       key.Binding
 	ToggleHelp            key.Binding
@@ -147,6 +149,14 @@ var keys = &KeyMap{
 		key.WithKeys("o"),
 		key.WithHelp("o", "open"),
 	),
+	PrevCommit: key.NewBinding(
+		key.WithKeys("["),
+		key.WithHelp("[", "previous commit"),
+	),
+	NextCommit: key.NewBinding(
+		key.WithKeys("]"),
+		key.WithHelp("]", "next commit"),
+	),
 	ToggleDiffView: key.NewBinding(
 		key.WithKeys("s"),
 		key.WithHelp("s", "toggle side-by-side"),
@@ -197,6 +207,8 @@ func KeyGroups() [][]key.Binding {
 		keys.SearchPrevMatch,
 		keys.Copy,
 		keys.OpenInEditor,
+		keys.PrevCommit,
+		keys.NextCommit,
 		keys.ToggleDiffView,
 		keys.ToggleIconStyle,
 		keys.ToggleSelection,

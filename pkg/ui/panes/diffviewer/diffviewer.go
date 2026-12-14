@@ -329,6 +329,16 @@ func (m *Model) currentOSCRecord() (oscRecord, bool) {
 	return firstOSCRecord(m.shown, row)
 }
 
+// CurrentLine returns the file of the current row and its line in the new version of the
+// file, which is 0 on a file header.
+func (m *Model) CurrentLine() (string, int, bool) {
+	rec, ok := m.currentOSCRecord()
+	if !ok || rec.File == "" {
+		return "", 0, false
+	}
+	return rec.File, rec.NewLine, true
+}
+
 // currentRow is the selected row, or the top visible one without a selection.
 func (m *Model) currentRow() int {
 	if m.SelectionEnabled() {

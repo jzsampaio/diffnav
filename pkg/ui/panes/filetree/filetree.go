@@ -26,6 +26,8 @@ type Model struct {
 	t     tree.Model
 	files []*gitdiff.File
 	cfg   config.Config
+	// dirOpen holds whether each directory the user has seen is open, by its full path.
+	dirOpen map[string]bool
 }
 
 func New(cfg config.Config, styles *common.Styles) Model {
@@ -36,9 +38,10 @@ func New(cfg config.Config, styles *common.Styles) Model {
 	t.SetScrollOff(3)
 
 	m := Model{
-		t:      t,
-		cfg:    cfg,
-		Common: common.Common{Styles: styles},
+		t:       t,
+		cfg:     cfg,
+		Common:  common.Common{Styles: styles},
+		dirOpen: map[string]bool{},
 	}
 
 	open, closed := getDirIcons(m.cfg.UI.Icons)
@@ -212,15 +215,41 @@ func (m *Model) SetCursorByPath(path string) {
 }
 
 func (m *Model) rebuildTree() {
+	m.saveDirOpen()
 	t := buildFullFileTree(m.files, m.cfg)
 	t = collapseTree(t)
 	t, _ = truncateTree(t, 0, 0, 0, m.cfg, m.t.Width())
-	m.t.SetNodes(t)
 	if m.cfg.UI.StartFoldersOpenDepth >= 0 {
-		closeDirsBelow(m.t.Root(), 0, m.cfg.UI.StartFoldersOpenDepth)
+		closeDirsBelow(t, 0, m.cfg.UI.StartFoldersOpenDepth)
 	}
+	m.restoreDirOpen(t)
+	m.t.SetNodes(t)
 	m.t.SetWidth(m.t.Width())
 	m.updateStyles()
+}
+
+func (m *Model) saveDirOpen() {
+	for _, node := range m.t.AllNodes() {
+		if dir, ok := node.GivenValue().(*dirnode.DirNode); ok {
+			m.dirOpen[dir.FullPath] = node.IsOpen()
+		}
+	}
+}
+
+func (m *Model) restoreDirOpen(t *tree.Node) {
+	for _, node := range t.AllNodes() {
+		dir, ok := node.GivenValue().(*dirnode.DirNode)
+		if !ok {
+			continue
+		}
+		switch open, seen := m.dirOpen[dir.FullPath]; {
+		case !seen:
+		case open:
+			node.Open()
+		default:
+			node.Close()
+		}
+	}
 }
 
 func closeDirsBelow(node *tree.Node, currDepth int, maxOpenDepth int) {

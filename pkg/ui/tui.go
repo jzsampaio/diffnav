@@ -99,6 +99,7 @@ type mainModel struct {
 	preamble          string
 	commitBranch      string
 	cachedMeta        commitMeta
+	commit            string
 	watchEnabled      bool
 	watchCmd          string
 	watchInterval     time.Duration
@@ -407,6 +408,10 @@ func (m mainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if cmd != nil {
 				cmds = append(cmds, cmd)
 			}
+		case key.Matches(msg, keys.PrevCommit):
+			cmds = append(cmds, m.loadAdjacentCommit(-1))
+		case key.Matches(msg, keys.NextCommit):
+			cmds = append(cmds, m.loadAdjacentCommit(1))
 		case key.Matches(msg, keys.OpenInEditor):
 			cmd = m.openInEditor()
 			if cmd != nil {
@@ -492,6 +497,14 @@ func (m mainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmds = append(cmds, m.parseDiff, m.scheduleWatchTick())
 		return m, tea.Batch(cmds...)
 
+	case commitLoadedMsg:
+		m.pendingCursorPath = m.fileTree.CurrNodePath()
+		m.diffViewer.ClearCache()
+		m.diffViewer.ScrollTop()
+		m.diff = msg.diff
+		cmds = append(cmds, m.parseDiff)
+		return m, tea.Batch(cmds...)
+
 	case parsedDiffMsg:
 		m.files = msg.files
 		if len(m.files) == 0 && !m.watchEnabled {
@@ -501,6 +514,7 @@ func (m mainModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.preamble = strings.TrimSpace(msg.preamble)
 		m.commitBranch = msg.branch
 		m.cachedMeta = m.parseCommitMeta()
+		m.commit = commitHash(m.preamble)
 		m.diffViewer.SetPreamble(m.preamble)
 		m.diffViewer, cmd = m.diffViewer.SetDirPatch("/", m.fileTree.GetCurrNodeDesendantDiffs())
 		cmds = append(cmds, cmd)
@@ -1143,6 +1157,17 @@ func (m mainModel) openInEditor() tea.Cmd {
 	}
 
 	relpath := m.fileTree.CurrNodePath()
+	var args []string
+	if file, line, ok := m.diffViewer.CurrentLine(); ok {
+		relpath = file
+		if line > 0 && m.commit != "" {
+			line = worktreeLine(m.repoRoot, m.commit, file, line)
+		}
+		if line > 0 {
+			args = append(args, fmt.Sprintf("+%d", line))
+		}
+	}
+
 	var path string
 	if m.repoRoot != "" {
 		path = filepath.Join(m.repoRoot, relpath)
@@ -1150,7 +1175,7 @@ func (m mainModel) openInEditor() tea.Cmd {
 		path = relpath
 	}
 
-	c := exec.Command(editor, path)
+	c := exec.Command(editor, append(args, path)...)
 	return tea.ExecProcess(c, func(err error) tea.Msg {
 		return nil
 	})

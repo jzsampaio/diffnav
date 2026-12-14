@@ -272,3 +272,31 @@ func TestCloseDirsBelowDepthOne(t *testing.T) {
 		}
 	}
 }
+
+func TestRebuildKeepsClosedDirs(t *testing.T) {
+	f, err := os.Open("testdata/multiple_files.diff")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, _, err := gitdiff.Parse(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	common.RegisterSupportedTints()
+	styles := common.MakeStyles()
+	cfg := config.DefaultConfig()
+	cfg.UI.StartFoldersOpenDepth = -1
+	m := New(cfg, &styles)
+	m = m.SetFiles(files)
+	m.Down()
+	m.t.CloseCurrentNode()
+	closed := m.CurrNodePath()
+
+	m.SetSize(40, 20)
+
+	m.SetCursorByPath(closed)
+	if m.GetCurrNode().IsOpen() {
+		t.Fatalf("%s opened again after a resize", closed)
+	}
+}
